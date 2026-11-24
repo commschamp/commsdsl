@@ -654,7 +654,7 @@ bool CommsMessage::commsWriteCommonInternal() const
         "#^#INCLUDES#$#\n"
         "#^#NS_BEGIN#$#\n"
         "#^#FIELDS_COMMON#$#\n"
-        "/// @brief Common types and functions of \n"
+        "/// @brief Common types and functions of\n"
         "///     @ref #^#SCOPE#$# message.\n"
         "struct #^#NAME#$#Common\n"
         "{\n"
@@ -887,6 +887,7 @@ std::string CommsMessage::commsDefConstructInternal() const
     }
 
     static const std::string Templ =
+        "#^#DOC#$#\n"
         "#^#CLASS_NAME#$##^#SUFFIX#$#()\n"
         "{\n"
         "    #^#CODE#$#\n"
@@ -919,6 +920,9 @@ std::string CommsMessage::commsDefConstructInternal() const
 
     if (m_extraCustomCode.m_hasExtend) {
         repl["SUFFIX"] = strings::genOrigSuffixStr();
+    }
+    else {
+        repl["DOC"] = "/// @brief Default constructor.";
     }
 
     return util::genProcessTemplate(Templ, repl);
