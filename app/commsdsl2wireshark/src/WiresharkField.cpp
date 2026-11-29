@@ -44,31 +44,36 @@ namespace commsdsl2wireshark
 namespace
 {
 
-bool wiresharkIsOverrideCodeAllowedInternal(commsdsl::parse::ParseOverrideType value)
+[[nodiscard]] bool wiresharkIsOverrideCodeAllowedInternal(commsdsl::parse::ParseOverrideType value)
 {
     return (value != commsdsl::parse::ParseOverrideType_None);
 }
 
-bool wiresharkIsOverrideCodeRequiredInternal(commsdsl::parse::ParseOverrideType value)
+[[nodiscard]] bool wiresharkIsReplaceCodeRequiredInternal(commsdsl::parse::ParseOverrideType value)
 {
     return
-        (value == commsdsl::parse::ParseOverrideType_Replace) ||
+        (value == commsdsl::parse::ParseOverrideType_Replace);
+}
+
+[[nodiscard]] bool wiresharkIsExtendCodeRequiredInternal(commsdsl::parse::ParseOverrideType value)
+{
+    return
         (value == commsdsl::parse::ParseOverrideType_Extend);
 }
 
-std::string wiresharkIntegralFieldSignExtendCodeInternal()
+[[nodiscard]] std::string wiresharkIntegralFieldSignExtendCodeInternal()
 {
     static const std::string Templ =
-        "local sign_mask = bit32.lshift(1, (len * 8) - (len + 1))\n"
-        "if bit32.btest(#^#VAL#$#, sign_mask) then\n"
+        "local sign_mask = bit.lshift(1, (len * 8) - (len + 1))\n"
+        "if bit.btest(#^#VAL#$#, sign_mask) then\n"
         "    local value_mask = sign_mask - 1\n"
         "    local full_mask = 0xffffffff\n"
         "    if (len < 4) then\n"
-        "        full_mask = bit32.lshift(1, len * 8) - 1\n"
+        "        full_mask = bit.lshift(1, len * 8) - 1\n"
         "    end\n"
-        "    local ext_mask = bit32.bxor(full_mask, value_mask)\n"
-        "    #^#VAL#$# = bit32.bor(#^#VAL#$#, ext_mask)\n"
-        "    local sub_val = bit32.lshift(1 , len * 8)\n"
+        "    local ext_mask = bit.bxor(full_mask, value_mask)\n"
+        "    #^#VAL#$# = bit.bor(#^#VAL#$#, ext_mask)\n"
+        "    local sub_val = bit.lshift(1 , len * 8)\n"
         "    #^#VAL#$# = #^#VAL#$# - sub_val\n"
         "end\n"
         ;
@@ -80,34 +85,34 @@ std::string wiresharkIntegralFieldSignExtendCodeInternal()
     return util::genProcessTemplate(Templ, repl);
 }
 
-std::string wiresharkIntegralFieldBigNumSignExtendCodeInternal()
+[[nodiscard]] std::string wiresharkIntegralFieldBigNumSignExtendCodeInternal()
 {
     static const std::string Templ =
         "if len <= 4 then\n"
-        "    local sign_mask = bit32.lshift(1, (len * 8) - (len + 1))\n"
-        "    if bit32.btest(val_low, sign_mask) then\n"
+        "    local sign_mask = bit.lshift(1, (len * 8) - (len + 1))\n"
+        "    if bit.btest(val_low, sign_mask) then\n"
         "        local value_mask = sign_mask - 1\n"
         "        local full_mask = 0xffffffff\n"
         "        if (len < 4) then\n"
-        "            full_mask = bit32.lshift(1, len * 8) - 1\n"
+        "            full_mask = bit.lshift(1, len * 8) - 1\n"
         "        end\n"
-        "        local ext_mask = bit32.bxor(full_mask, value_mask)\n"
-        "        val_low = bit32.bor(val_low, ext_mask)\n"
-        "        local sub_val = bit32.lshift(1 , len * 8)\n"
+        "        local ext_mask = bit.bxor(full_mask, value_mask)\n"
+        "        val_low = bit.bor(val_low, ext_mask)\n"
+        "        local sub_val = bit.lshift(1 , len * 8)\n"
         "        val_low = val_low - sub_val\n"
         "        val_high = 0xffffffff\n"
         "    end\n"
         "else\n"
-        "    local sign_mask = bit32.lshift(1, ((len * 8) - (len + 1)) - 32)\n"
-        "    if bit32.btest(val_high, sign_mask) then\n"
+        "    local sign_mask = bit.lshift(1, ((len * 8) - (len + 1)) - 32)\n"
+        "    if bit.btest(val_high, sign_mask) then\n"
         "        local value_mask = sign_mask - 1\n"
         "        local full_mask = 0xffffffff\n"
         "        if (len < 8) then\n"
-        "            full_mask = bit32.lshift(1, (len - 4) * 8) - 1\n"
+        "            full_mask = bit.lshift(1, (len - 4) * 8) - 1\n"
         "        end\n"
-        "        local ext_mask = bit32.bxor(full_mask, value_mask)\n"
-        "        val_high = bit32.bor(val_high, ext_mask)\n"
-        "        local sub_val = bit32.lshift(1 , (len - 4) * 8)\n"
+        "        local ext_mask = bit.bxor(full_mask, value_mask)\n"
+        "        val_high = bit.bor(val_high, ext_mask)\n"
+        "        local sub_val = bit.lshift(1 , (len - 4) * 8)\n"
         "        val_high = val_high - sub_val\n"
         "    end\n"
         "end\n"
@@ -168,10 +173,39 @@ bool WiresharkField::wiresharkPrepare()
 
     auto& obj = m_genField.genParseObj();
     bool overrides =
-        wiresharkPrepareOverrideInternal(obj.parseReadOverride(), "read", &WiresharkField::wiresharkCustomReadCodeInternal, m_customCode.m_read, m_customCode.m_hasRead) &&
-        wiresharkPrepareOverrideInternal(obj.parseValidOverride(), "valid", &WiresharkField::wiresharkCustomValidCodeInternal, m_customCode.m_valid, m_customCode.m_hasValid) &&
-        wiresharkPrepareOverrideInternal(obj.parseNameOverride(), "name", &WiresharkField::wiresharkCustomNameCodeInternal, m_customCode.m_name, m_customCode.m_hasName) &&
-        wiresharkPrepareOverrideInternal(obj.parseValueOverride(), "value", &WiresharkField::wiresharkCustomValueCodeInternal, m_customCode.m_value, m_customCode.m_hasValue)
+        wiresharkPrepareOverrideInternal(
+            obj.parseReadOverride(),
+            "read",
+            &WiresharkField::wiresharkCustomReadCodeInternal,
+            m_customCode.m_read,
+            m_customCode.m_hasRead,
+            &WiresharkField::wiresharkExtReadCodeInternal,
+            &m_customCode.m_extRead,
+            &m_customCode.m_hasExtRead) &&
+        wiresharkPrepareOverrideInternal(
+            obj.parseValidOverride(),
+            "valid",
+            &WiresharkField::wiresharkCustomValidCodeInternal,
+            m_customCode.m_valid,
+            m_customCode.m_hasValid,
+            &WiresharkField::wiresharkExtValidCodeInternal,
+            &m_customCode.m_extValid,
+            &m_customCode.m_hasExtValid) &&
+        wiresharkPrepareOverrideInternal(
+            obj.parseValueOverride(),
+            "value",
+            &WiresharkField::wiresharkCustomValueCodeInternal,
+            m_customCode.m_value,
+            m_customCode.m_hasValue,
+            &WiresharkField::wiresharkExtValueCodeInternal,
+            &m_customCode.m_extValue,
+            &m_customCode.m_hasExtValue) &&
+        wiresharkPrepareOverrideInternal(
+            obj.parseNameOverride(),
+            "name",
+            &WiresharkField::wiresharkCustomNameCodeInternal,
+            m_customCode.m_name,
+            m_customCode.m_hasName)
         ;
 
     if (!overrides) {
@@ -859,6 +893,7 @@ std::string WiresharkField::wiresharkDissectCodeImpl(const WiresharkField* refFi
         "    #^#REPLACE#$#\n"
         "    #^#BODY#$#\n"
         "end\n"
+        "\n"
         "#^#EXTEND#$#\n"
         ;
 
@@ -867,13 +902,12 @@ std::string WiresharkField::wiresharkDissectCodeImpl(const WiresharkField* refFi
     auto prependFileName = relPath + strings::genPrependFileSuffixStr();
     auto extendFileName = relPath + strings::genExtendFileSuffixStr();
 
-    bool extended = false;
     util::GenReplacementMap repl = {
         {"REG", wiresharkFieldRegistration(refField)},
         {"NAME", wiresharkDissectName(refField)},
         {"REPLACE", m_customCode.m_read},
         {"PREPEND", wiresharkGenerator.genReadCodeInjectCode(prependFileName, "Prepend here")},
-        {"EXTEND", wiresharkGenerator.genReadCodeInjectCode(extendFileName, "Extend function above", &extended)},
+        {"EXTEND", m_customCode.m_extRead},
         {"NAME_VAR", wiresharkNameDefInternal(refField)},
         {"SIG", wiresharkDissectSignature()},
         {"VALID_FUNC", wiresharkValidFuncCodeInternal(refField)},
@@ -888,7 +922,7 @@ std::string WiresharkField::wiresharkDissectCodeImpl(const WiresharkField* refFi
         repl["BODY"] = wiresharkDissectBodyInternal(refField);
     }
 
-    if (extended) {
+    if (m_customCode.m_hasExtRead) {
         repl["SUFFIX"] = strings::genOrigSuffixStr();
     }
 
@@ -1090,6 +1124,7 @@ std::string WiresharkField::wiresharkValidFuncCodeImpl(const WiresharkField* ref
         "    #^#REPLACE#$#\n"
         "    #^#BODY#$#\n"
         "end\n"
+        "\n"
         "#^#EXTEND#$#\n"
         ;
 
@@ -1098,11 +1133,10 @@ std::string WiresharkField::wiresharkValidFuncCodeImpl(const WiresharkField* ref
     auto replaceFileName = relPath + strings::genReplaceFileSuffixStr();
     auto extendFileName = relPath + strings::genExtendFileSuffixStr();
 
-    bool extended = false;
     util::GenReplacementMap repl = {
         {"NAME", wiresharkValidFuncName(refField)},
         {"REPLACE", m_customCode.m_valid},
-        {"EXTEND", wiresharkGenerator.genReadCodeInjectCode(extendFileName, "Extend function above", &extended)},
+        {"EXTEND", m_customCode.m_extValid},
         {"FIELD", wiresharkFieldStr()},
     };
 
@@ -1110,7 +1144,7 @@ std::string WiresharkField::wiresharkValidFuncCodeImpl(const WiresharkField* ref
         repl["BODY"] = wiresharkValidFuncBodyImpl(refField);
     }
 
-    if (extended) {
+    if (m_customCode.m_hasExtValid) {
         repl["SUFFIX"] = strings::genOrigSuffixStr();
     }
 
@@ -1179,12 +1213,13 @@ std::string WiresharkField::wiresharkForcedIntegralFieldType(const WiresharkFiel
 std::string WiresharkField::wiresharkIntegralFieldVarLengthBigEndianCode(bool isSigned) const
 {
     static const std::string Templ =
+        "local bit = #^#BIT_ACC#$#()\n"
         "local has_more = true\n"
         "while has_more and (#^#NEXT_OFFSET#$# < (#^#OFFSET#$# + #^#LEN#$#)) and (#^#NEXT_OFFSET#$# < #^#LIMIT#$#) do\n"
         "    local b = #^#TVB#$#(#^#NEXT_OFFSET#$#, 1):uint()\n"
-        "    local data = bit32.band(b, 0x7F)\n"
-        "    has_more = (bit32.band(b, 0x80) ~= 0)\n"
-        "    #^#VAL#$# = bit32.bor(bit32.lshift(#^#VAL#$#, 7), data)\n"
+        "    local data = bit.band(b, 0x7F)\n"
+        "    has_more = (bit.band(b, 0x80) ~= 0)\n"
+        "    #^#VAL#$# = bit.bor(bit.lshift(#^#VAL#$#, 7), data)\n"
         "    #^#NEXT_OFFSET#$# = #^#NEXT_OFFSET#$# + 1\n"
         "end\n"
         "\n"
@@ -1206,6 +1241,7 @@ std::string WiresharkField::wiresharkIntegralFieldVarLengthBigEndianCode(bool is
         {"RANGE", wiresharkRangeStr()},
         {"LEN", std::to_string(m_genField.genParseObj().parseMaxLength())},
         {"LIMIT", wiresharkOffsetLimitStr()},
+        {"BIT_ACC", Wireshark::wiresharkBitLibAccFuncName(wiresharkGenerator)},
     };
 
     if (isSigned) {
@@ -1218,13 +1254,14 @@ std::string WiresharkField::wiresharkIntegralFieldVarLengthBigEndianCode(bool is
 std::string WiresharkField::wiresharkIntegralFieldVarLengthLittleEndianCode(bool isSigned) const
 {
     static const std::string Templ =
+        "local bit = #^#BIT_ACC#$#()\n"
         "local has_more = true\n"
         "local byte_idx = 0\n"
         "while has_more and (#^#NEXT_OFFSET#$# < (#^#OFFSET#$# + #^#LEN#$#)) and (#^#NEXT_OFFSET#$# < #^#LIMIT#$#) do\n"
         "    local b = #^#TVB#$#(#^#NEXT_OFFSET#$#, 1):uint()\n"
-        "    local data = bit32.band(b, 0x7F)\n"
-        "    has_more = (bit32.band(b, 0x80) ~= 0)\n"
-        "    #^#VAL#$# = bit32.bor(bit32.lshift(data, 7 * byte_idx), #^#VAL#$#)\n"
+        "    local data = bit.band(b, 0x7F)\n"
+        "    has_more = (bit.band(b, 0x80) ~= 0)\n"
+        "    #^#VAL#$# = bit.bor(bit.lshift(data, 7 * byte_idx), #^#VAL#$#)\n"
         "    #^#NEXT_OFFSET#$# = #^#NEXT_OFFSET#$# + 1\n"
         "    byte_idx = byte_idx + 1\n"
         "end\n"
@@ -1247,6 +1284,7 @@ std::string WiresharkField::wiresharkIntegralFieldVarLengthLittleEndianCode(bool
         {"RANGE", wiresharkRangeStr()},
         {"LEN", std::to_string(m_genField.genParseObj().parseMaxLength())},
         {"LIMIT", wiresharkOffsetLimitStr()},
+        {"BIT_ACC", Wireshark::wiresharkBitLibAccFuncName(wiresharkGenerator)},
     };
 
     if (isSigned) {
@@ -1259,19 +1297,20 @@ std::string WiresharkField::wiresharkIntegralFieldVarLengthLittleEndianCode(bool
 std::string WiresharkField::wiresharkIntegralFieldVarLengthLargeNumBigEndianCode(bool isSigned) const
 {
     static const std::string Templ =
+        "local bit = #^#BIT_ACC#$#()\n"
         "local has_more = true\n"
         "local byte_idx = 0\n"
         "local val_low = 0\n"
         "local val_high = 0\n"
         "local move_shift = 32 - 7\n"
-        "local move_mask = bit32.lshift(1, 8) - 1\n"
+        "local move_mask = bit.lshift(1, 8) - 1\n"
         "while has_more and (#^#NEXT_OFFSET#$# < (#^#OFFSET#$# + #^#LEN#$#)) and (#^#NEXT_OFFSET#$# < #^#LIMIT#$#) do\n"
         "    local b = #^#TVB#$#(#^#NEXT_OFFSET#$#, 1):uint()\n"
-        "    local data = bit32.band(b, 0x7F)\n"
-        "    has_more = (bit32.band(b, 0x80) ~= 0)\n"
-        "    local move_bits = bit32.band(bit32.rshift(val_low, move_shift), move_mask)\n"
-        "    val_high = bit32.bor(bit32.lshift(val_high, 7), move_bits)\n"
-        "    val_low = bit32.bor(bit32.lshift(val_low, 7), data)\n"
+        "    local data = bit.band(b, 0x7F)\n"
+        "    has_more = (bit.band(b, 0x80) ~= 0)\n"
+        "    local move_bits = bit.band(bit.rshift(val_low, move_shift), move_mask)\n"
+        "    val_high = bit.bor(bit.lshift(val_high, 7), move_bits)\n"
+        "    val_low = bit.bor(bit.lshift(val_low, 7), data)\n"
         "    #^#NEXT_OFFSET#$# = #^#NEXT_OFFSET#$# + 1\n"
         "end\n"
         "\n"
@@ -1294,6 +1333,7 @@ std::string WiresharkField::wiresharkIntegralFieldVarLengthLargeNumBigEndianCode
         {"RANGE", wiresharkRangeStr()},
         {"LEN", std::to_string(m_genField.genParseObj().parseMaxLength())},
         {"LIMIT", wiresharkOffsetLimitStr()},
+        {"BIT_ACC", Wireshark::wiresharkBitLibAccFuncName(wiresharkGenerator)},
     };
 
     if (isSigned) {
@@ -1309,24 +1349,25 @@ std::string WiresharkField::wiresharkIntegralFieldVarLengthLargeNumBigEndianCode
 std::string WiresharkField::wiresharkIntegralFieldVarLengthLargeNumLittleEndianCode(bool isSigned) const
 {
     static const std::string Templ =
+        "local bit = #^#BIT_ACC#$#()\n"
         "local has_more = true\n"
         "local byte_idx = 0\n"
         "local val_low = 0\n"
         "local val_high = 0\n"
         "while has_more and (#^#NEXT_OFFSET#$# < (#^#OFFSET#$# + #^#LEN#$#)) and (#^#NEXT_OFFSET#$# < #^#LIMIT#$#) do\n"
         "    local b = #^#TVB#$#(#^#NEXT_OFFSET#$#, 1):uint()\n"
-        "    local data = bit32.band(b, 0x7F)\n"
-        "    has_more = (bit32.band(b, 0x80) ~= 0)\n"
+        "    local data = bit.band(b, 0x7F)\n"
+        "    has_more = (bit.band(b, 0x80) ~= 0)\n"
         "    local shift = 7 * byte_idx\n"
         "    if shift <= (32 - 7) then\n"
-        "        val_low = bit32.bor(bit32.lshift(data, shift), val_low)\n"
+        "        val_low = bit.bor(bit.lshift(data, shift), val_low)\n"
         "    elseif (32 < shift) then\n"
-        "        val_high = bit32.bor(bit32.lshift(data, shift - 32), val_high)\n"
+        "        val_high = bit.bor(bit.lshift(data, shift - 32), val_high)\n"
         "    else\n"
         "        local data_shift = 32 - shift\n"
-        "        local low_mask = bit32.lshift(1, data_shift) - 1\n"
-        "        val_low = bit32.bor(bit32.lshift(bit32.band(data, low_mask), shift), val_low)\n"
-        "        val_high = bit32.bor(bit32.rshift(data, data_shift), val_high)\n"
+        "        local low_mask = bit.lshift(1, data_shift) - 1\n"
+        "        val_low = bit.bor(bit.lshift(bit.band(data, low_mask), shift), val_low)\n"
+        "        val_high = bit.bor(bit.rshift(data, data_shift), val_high)\n"
         "    end\n"
         "    #^#NEXT_OFFSET#$# = #^#NEXT_OFFSET#$# + 1\n"
         "    byte_idx = byte_idx + 1\n"
@@ -1351,6 +1392,7 @@ std::string WiresharkField::wiresharkIntegralFieldVarLengthLargeNumLittleEndianC
         {"RANGE", wiresharkRangeStr()},
         {"LEN", std::to_string(m_genField.genParseObj().parseMaxLength())},
         {"LIMIT", wiresharkOffsetLimitStr()},
+        {"BIT_ACC", Wireshark::wiresharkBitLibAccFuncName(wiresharkGenerator)},
     };
 
     if (isSigned) {
@@ -1622,15 +1664,11 @@ bool WiresharkField::wiresharkPrepareOverrideInternal(
     const std::string& name,
     WiresharkCustomCodeFunc codeFunc,
     std::string& code,
-    bool& hasCode)
+    bool& hasCode,
+    WiresharkCustomCodeFunc extCodeFunc,
+    std::string* extCode,
+    bool* hasExtCode)
 {
-    if (wiresharkIsOverrideCodeRequiredInternal(type) && (!comms::genIsGlobalField(m_genField))) {
-        m_genField.genGenerator().genLogger().genError(
-            "Overriding \"" + name + "\" operation is not supported for non global fields, detected on \"" +
-            comms::genScopeFor(m_genField, m_genField.genGenerator()) + "\".");
-        return false;
-    }
-
     do {
         if (!wiresharkIsOverrideCodeAllowedInternal(type)) {
             code.clear();
@@ -1643,18 +1681,41 @@ bool WiresharkField::wiresharkPrepareOverrideInternal(
         if ((hasCodeTmp) || (!hasCode)) {
             code = std::move(customCode);
             hasCode = hasCode || hasCodeTmp;
+        }
+
+        if (extCodeFunc == nullptr) {
             break;
+        }
+
+        assert(extCode != nullptr);
+        assert(hasExtCode != nullptr);
+
+        bool hasExtCodeTmp = false;
+        auto customExtCode = (this->*extCodeFunc)(hasExtCodeTmp);
+        if ((hasExtCodeTmp) || (!*hasExtCode)) {
+            *extCode = std::move(customExtCode);
+            *hasExtCode = *hasExtCode || hasExtCodeTmp;
         }
 
     } while (false);
 
-    if ((!hasCode) && wiresharkIsOverrideCodeRequiredInternal(type)) {
-        auto& wiresharkGenerator = WiresharkGenerator::wiresharkCast(m_genField.genGenerator());
+    auto& wiresharkGenerator = WiresharkGenerator::wiresharkCast(m_genField.genGenerator());
+    if ((!hasCode) && wiresharkIsReplaceCodeRequiredInternal(type)) {
         auto injectName = wiresharkGenerator.wiresharkInputRelPathFor(m_genField, '_' + name) + strings::genReplaceFileSuffixStr();
 
         wiresharkGenerator.genLogger().genError(
-            "Overriding \"" + name + "\" operation is not provided in injected code for field \"" +
-            m_genField.genParseObj().parseExternalRef() + "\". Use \"" + injectName + "\" to inject code.");
+            "Replacing \"" + name + "\" code for field \"" +
+            m_genField.genParseObj().parseInnerRef() + "\" is not provided. Use \"" + injectName + "\" to inject code.");
+
+        return false;
+    }
+
+    if (((hasExtCode == nullptr) || (!*hasExtCode)) && wiresharkIsExtendCodeRequiredInternal(type)) {
+        auto injectName = wiresharkGenerator.wiresharkInputRelPathFor(m_genField, '_' + name) + strings::genExtendFileSuffixStr();
+
+        wiresharkGenerator.genLogger().genError(
+            "Extending \"" + name + "\" code for field \"" +
+            m_genField.genParseObj().parseInnerRef() + "\" is not provided. Use \"" + injectName + "\" to inject code.");
 
         return false;
     }
@@ -1689,7 +1750,8 @@ std::string WiresharkField::wiresharkDissectBodyInternal(const WiresharkField* r
         "#^#VERSION#$#\n"
         "#^#LENGTH#$#\n"
         "local result = #^#ERROR#$#\n"
-        "local next_offset = offset\n"
+        "local #^#NEXT_OFFSET#$# = #^#OFFSET#$#\n"
+        "#^#READ_ALIGN#$#\n"
         "#^#REST#$#\n"
         "#^#VALID#$#\n"
         "return result, next_offset"
@@ -1704,6 +1766,9 @@ std::string WiresharkField::wiresharkDissectBodyInternal(const WiresharkField* r
         {"VALID", wiresharkDissectValidCheckInternal(refField)},
         {"FIELD_STR", wiresharkFieldStr()},
         {"VERSION", wiresharkDissectVersionCheckInternal(refField)},
+        {"READ_ALIGN", wiresharkDissectReadAlignCodeInternal()},
+        {"NEXT_OFFSET", wiresharkNextOffsetStr()},
+        {"OFFSET", wiresharkOffsetStr()},
     };
 
     return util::genProcessTemplate(Templ, repl);
@@ -1718,6 +1783,15 @@ std::string WiresharkField::wiresharkCustomReadCodeInternal(bool& hasRealCode) c
     return wiresharkGenerator.genReadCodeInjectCode(replaceFileName, "Replace this function body", &hasRealCode);
 }
 
+std::string WiresharkField::wiresharkExtReadCodeInternal(bool& hasRealCode) const
+{
+    auto& wiresharkGenerator = WiresharkGenerator::wiresharkCast(m_genField.genGenerator());
+    auto relPath = wiresharkGenerator.wiresharkInputDissectRelPathFor(m_genField);
+    auto extendFileName = relPath + strings::genExtendFileSuffixStr();
+    //m_genField.genGenerator().genLogger().genDebug("Looking for \"" + extendFileName + "\" to extend read functionality");
+    return wiresharkGenerator.genReadCodeInjectCode(extendFileName, "Extend function above", &hasRealCode);
+}
+
 std::string WiresharkField::wiresharkCustomValidCodeInternal(bool& hasRealCode) const
 {
     auto& wiresharkGenerator = WiresharkGenerator::wiresharkCast(m_genField.genGenerator());
@@ -1725,6 +1799,15 @@ std::string WiresharkField::wiresharkCustomValidCodeInternal(bool& hasRealCode) 
     auto replaceFileName = relPath + strings::genReplaceFileSuffixStr();
     //m_genField.genGenerator().genLogger().genDebug("Looking for \"" + replaceFileName + "\" to replace valid functionality");
     return wiresharkGenerator.genReadCodeInjectCode(replaceFileName, "Replace this function body", &hasRealCode);
+}
+
+std::string WiresharkField::wiresharkExtValidCodeInternal(bool& hasRealCode) const
+{
+    auto& wiresharkGenerator = WiresharkGenerator::wiresharkCast(m_genField.genGenerator());
+    auto relPath = wiresharkGenerator.wiresharkInputRelPathFor(m_genField, strings::genValidSuffixStr());
+    auto extendFileName = relPath + strings::genExtendFileSuffixStr();
+    //m_genField.genGenerator().genLogger().genDebug("Looking for \"" + extendFileName + "\" to extend read functionality");
+    return wiresharkGenerator.genReadCodeInjectCode(extendFileName, "Extend function above", &hasRealCode);
 }
 
 std::string WiresharkField::wiresharkCustomNameCodeInternal(bool& hasRealCode) const
@@ -1743,6 +1826,15 @@ std::string WiresharkField::wiresharkCustomValueCodeInternal(bool& hasRealCode) 
     auto replaceFileName = relPath + strings::genReplaceFileSuffixStr();
     //m_genField.genGenerator().genLogger().genDebug("Looking for \"" + replaceFileName + "\" to replace valid functionality");
     return wiresharkGenerator.genReadCodeInjectCode(replaceFileName, "Replace this function body", &hasRealCode);
+}
+
+std::string WiresharkField::wiresharkExtValueCodeInternal(bool& hasRealCode) const
+{
+    auto& wiresharkGenerator = WiresharkGenerator::wiresharkCast(m_genField.genGenerator());
+    auto relPath = wiresharkGenerator.wiresharkInputRelPathFor(m_genField, strings::genValueSuffixStr());
+    auto extendFileName = relPath + strings::genExtendFileSuffixStr();
+    //m_genField.genGenerator().genLogger().genDebug("Looking for \"" + extendFileName + "\" to extend read functionality");
+    return wiresharkGenerator.genReadCodeInjectCode(extendFileName, "Extend function above", &hasRealCode);
 }
 
 std::string WiresharkField::wiresharkDissectValidCheckInternal(const WiresharkField* refField) const
@@ -1778,11 +1870,10 @@ std::string WiresharkField::wiresharkValueFuncCodeInternal(const WiresharkField*
     auto replaceFileName = relPath + strings::genReplaceFileSuffixStr();
     auto extendFileName = relPath + strings::genExtendFileSuffixStr();
 
-    bool extended = false;
     util::GenReplacementMap repl = {
         {"NAME", wiresharkValueFuncName(refField)},
         {"REPLACE", m_customCode.m_value},
-        {"EXTEND", wiresharkGenerator.genReadCodeInjectCode(extendFileName, "Extend function above", &extended)},
+        {"EXTEND", m_customCode.m_extValue},
         {"FIELD", wiresharkFieldStr()},
     };
 
@@ -1790,7 +1881,7 @@ std::string WiresharkField::wiresharkValueFuncCodeInternal(const WiresharkField*
         repl["BODY"] = wiresharkValueFuncBodyImpl(refField);
     }
 
-    if (extended) {
+    if (m_customCode.m_hasExtValue) {
         repl["SUFFIX"] = strings::genOrigSuffixStr();
     }
 
@@ -1862,6 +1953,31 @@ std::string WiresharkField::wiresharkDissectVersionCheckInternal(const Wireshark
         {"COND", std::move(verCheckStr)},
         {"SUCCESS", Wireshark::wiresharkStatusCodeStr(wiresharkGenerator, Wireshark::WiresharkStatusCode::Success)},
         {"OFFSET", wiresharkOffsetStr()},
+    };
+
+    return util::genProcessTemplate(Templ, repl);
+}
+
+std::string WiresharkField::wiresharkDissectReadAlignCodeInternal() const
+{
+    auto parseObj = m_genField.genParseObj();
+    auto readAlign = parseObj.parseReadAlign();
+    if (readAlign == 0U) {
+        return strings::genEmptyString();
+    }
+
+    static const std::string Templ =
+        "local bit = #^#BIT_LIB#$#()\n"
+        "-- Align to #^#ALIGN#$# bytes\n"
+        "#^#NEXT_OFFSET#$# = bit.band(#^#NEXT_OFFSET#$# + #^#EXTRA#$#, bit.bnot(3))\n"
+        ;
+
+    auto& wiresharkGenerator = WiresharkGenerator::wiresharkCast(m_genField.genGenerator());
+    util::GenReplacementMap repl = {
+        {"BIT_LIB", Wireshark::wiresharkBitLibAccFuncName(wiresharkGenerator)},
+        {"EXTRA", std::to_string(readAlign - 1)},
+        {"NEXT_OFFSET", wiresharkNextOffsetStr()},
+        {"ALIGN", std::to_string(readAlign)},
     };
 
     return util::genProcessTemplate(Templ, repl);

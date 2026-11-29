@@ -38,7 +38,7 @@ namespace commsdsl2comms
 namespace
 {
 
-const std::string& aliasTempl()
+[[nodiscard]] const std::string& aliasTemplInternal()
 {
     static const std::string Templ =
         "#^#GENERATED#$#\n"
@@ -65,7 +65,7 @@ const std::string& aliasTempl()
     return Templ;
 }
 
-const std::string& classTempl()
+[[nodiscard]] const std::string& classTemplInternal()
 {
     static const std::string Templ =
         "#^#GENERATED#$#\n"
@@ -142,6 +142,11 @@ const CommsField* CommsInterface::commsFindValidReferencedField(const std::strin
     return nullptr;
 }
 
+bool CommsInterface::commsIsPresent() const
+{
+    return genParseObj().parseValid() || genGenerator().genHasAnyReferencedMessage();
+}
+
 bool CommsInterface::genPrepareImpl()
 {
     if (!GenBase::genPrepareImpl()) {
@@ -184,6 +189,11 @@ bool CommsInterface::genPrepareImpl()
 
 bool CommsInterface::genWriteImpl() const
 {
+    if (!commsIsPresent()) {
+        // Default interface without messages.
+        return true;
+    }
+
     return
         commsWriteCommonInternal() &&
         commsWriteDefInternal();
@@ -333,7 +343,7 @@ bool CommsInterface::commsWriteDefInternal() const
         (!m_customCode.m_protected.empty()) ||
         (!m_customCode.m_private.empty());
 
-    const std::string* templ = &(aliasTempl());
+    const std::string* templ = &(aliasTemplInternal());
     if (useClass) {
         repl.insert({
             {"FIELDS_DEF", commsDefFieldsCodeInternal()},
@@ -341,7 +351,7 @@ bool CommsInterface::commsWriteDefInternal() const
             {"PROTECTED", commsDefProtectedInternal()},
             {"PRIVATE", commsDefPrivateInternal()},
         });
-        templ = &(classTempl());
+        templ = &(classTemplInternal());
     }
 
     return writeFunc(genFilePath, util::genProcessTemplate(*templ, repl, true));

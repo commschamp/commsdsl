@@ -351,6 +351,12 @@ const std::string& parseBitStr()
     return Str;
 }
 
+const std::string& parseBitsStr()
+{
+    static const std::string Str("bits");
+    return Str;
+}
+
 const std::string& parseIdxStr()
 {
     static const std::string Str("idx");
@@ -360,6 +366,12 @@ const std::string& parseIdxStr()
 const std::string& parseSetStr()
 {
     static const std::string Str("set");
+    return Str;
+}
+
+const std::string& parseMaskStr()
+{
+    static const std::string Str("mask");
     return Str;
 }
 
@@ -915,6 +927,30 @@ const std::string& parseEscFieldStr()
     return Str;
 }
 
+const std::string& parseSystemStr()
+{
+    static const std::string Str("system");
+    return Str;
+}
+
+const std::string& parseReadAlignStr()
+{
+    static const std::string Str("readAlign");
+    return Str;
+}
+
+const std::string& parseWritePadAlignStr()
+{
+    static const std::string Str("writePadAlign");
+    return Str;
+}
+
+const std::string& parseWritePadInLengthStr()
+{
+    static const std::string Str("writePadInLength");
+    return Str;
+}
+
 char parseSiblingRefPrefix()
 {
     return '$';
@@ -1300,7 +1336,8 @@ commsdsl::parse::ParseEndian parseEndian(const std::string& value, commsdsl::par
 
     static const std::string Map[] = {
         /* ParseEndian_Little */ common::parseLittleStr(),
-        /* Endian_Big */ common::parseBigStr()
+        /* Endian_Big */ common::parseBigStr(),
+        /* Endian_System */ common::parseSystemStr(),
     };
 
     static const std::size_t MapSize = std::extent<decltype(Map)>::value;

@@ -25,6 +25,8 @@
 #include "commsdsl/gen/strings.h"
 #include "commsdsl/gen/util.h"
 
+#include "commsdsl/parse/ParseSetField.h"
+
 #include <algorithm>
 #include <cassert>
 #include <fstream>
@@ -42,24 +44,24 @@ namespace commsdsl2comms
 namespace
 {
 
-bool commsHasOrigCode(commsdsl::parse::ParseOverrideType value)
+[[nodiscard]] bool commsHasOrigCodeInternal(commsdsl::parse::ParseOverrideType value)
 {
     return (value != commsdsl::parse::ParseOverrideType_Replace);
 }
 
-bool commsIsOverrideCodeAllowed(commsdsl::parse::ParseOverrideType value)
+[[nodiscard]] bool commsIsOverrideCodeAllowedInternal(commsdsl::parse::ParseOverrideType value)
 {
     return (value != commsdsl::parse::ParseOverrideType_None);
 }
 
-bool commsIsOverrideCodeRequired(commsdsl::parse::ParseOverrideType value)
+[[nodiscard]] bool commsIsOverrideCodeRequiredInternal(commsdsl::parse::ParseOverrideType value)
 {
     return
         (value == commsdsl::parse::ParseOverrideType_Replace) ||
         (value == commsdsl::parse::ParseOverrideType_Extend);
 }
 
-std::pair<const CommsField*, std::string> commsFindInterfaceFieldInternal(const CommsGenerator& generator, const std::string& refStr)
+[[nodiscard]] std::pair<const CommsField*, std::string> commsFindInterfaceFieldInternal(const CommsGenerator& generator, const std::string& refStr)
 {
     auto& currSchema = CommsSchema::commsCast(generator.genCurrentSchema());
     auto* field = currSchema.commsFindValidInterfaceReferencedField(refStr);
@@ -77,7 +79,7 @@ std::pair<const CommsField*, std::string> commsFindInterfaceFieldInternal(const 
     return std::make_pair(field, refStr.substr(dotPos + 1));
 }
 
-std::string commsInterfaceFieldAccStrInternal(const CommsField& field)
+[[nodiscard]] std::string commsInterfaceFieldAccStrInternal(const CommsField& field)
 {
     return strings::genTransportFieldAccessPrefixStr() + comms::genAccessName(field.commsGenField().genParseObj().parseName()) + "()";
 }
@@ -102,25 +104,78 @@ void commsUpdateConstructBoolInternal(const CommsGenerator& generator, const com
     }
 
     auto fieldAccess = fieldInfo.first->commsFieldAccessStr(fieldInfo.second, commsInterfaceFieldAccStrInternal(*fieldInfo.first));
+    auto accSep = right.find_first_of(".");
+    assert(accSep < right.size());
+    auto accStr = right.substr(accSep + 1U);
+    generator.genLogger().genError("!!! Looking for " + accStr);
+    auto accInfo = fieldInfo.first->commsGenField().genProcessInnerRef(accStr);
+    if (accInfo.m_field == nullptr) {
+        accInfo = commsdsl::gen::GenField::genProcessMemberRef(fieldInfo.first->commsGenField().genMembers(), accStr);
+    }
+    assert(accInfo.m_field != nullptr);
+    assert(accInfo.m_refType == commsdsl::gen::GenField::FieldRefType_InnerValue);
 
-    static const std::string TrueStr("true");
-    static const std::string FalseStr("false");
-
-    auto* valStr = &TrueStr;
-    if (!cond.parseOp().empty()) {
-        valStr = &FalseStr;
+    auto parseObj = accInfo.m_field->genParseObj();
+    if (parseObj.parseKind() != commsdsl::parse::ParseField::ParseKind::Set) {
+        generator.genLogger().genError("Not set field: " + parseObj.parseInnerRef() + " for condition: " + right);
+        [[maybe_unused]] static constexpr bool Should_not_happen = false;
+        assert(Should_not_happen);
+        return;
     }
 
-    static const std::string Templ =
-        "Base::#^#ACC#$#.setBitValue_#^#NAME#$#(#^#VAL#$#);\n";
+    commsdsl::parse::ParseSetField parseSetObj(parseObj);
+    auto accName = right.substr(lastSepPos + 1U);
+    auto& bits = parseSetObj.parseBits();
+    auto bitIter = bits.find(accName);
+    if (bitIter != bits.end()) {
+        static const std::string TrueStr("true");
+        static const std::string FalseStr("false");
 
-    util::GenReplacementMap repl = {
-        {"ACC", std::move(fieldAccess)},
-        {"NAME", right.substr(lastSepPos + 1U)},
-        {"VAL", *valStr},
-    };
+        auto* valStr = &TrueStr;
+        if (!cond.parseOp().empty()) {
+            valStr = &FalseStr;
+        }
 
-    code.push_back(util::genProcessTemplate(Templ, repl));
+        static const std::string Templ =
+            "Base::#^#ACC#$#.setBitValue_#^#NAME#$#(#^#VAL#$#);\n";
+
+        util::GenReplacementMap repl = {
+            {"ACC", std::move(fieldAccess)},
+            {"NAME", accName},
+            {"VAL", *valStr},
+        };
+
+        code.push_back(util::genProcessTemplate(Templ, repl));
+        return;
+    }
+
+    auto& masks = parseSetObj.parseMasks();
+    auto maskIter = masks.find(accName);
+    if (maskIter != masks.end()) {
+        static const std::string SetFunc("setBits");
+        static const std::string ClearFunc("clearBits");
+
+        auto* func = &SetFunc;
+        if (!cond.parseOp().empty()) {
+            func = &ClearFunc;
+        }
+
+        static const std::string Templ =
+            "Base::#^#ACC#$#.#^#FUNC#$#_#^#NAME#$#();\n";
+
+        util::GenReplacementMap repl = {
+            {"ACC", std::move(fieldAccess)},
+            {"NAME", accName},
+            {"FUNC", *func},
+        };
+
+        code.push_back(util::genProcessTemplate(Templ, repl));
+        return;
+    }
+
+    generator.genLogger().genError("Failed to find bit / mask \"" + accName + "\" in " + parseObj.parseInnerRef());
+    [[maybe_unused]] static constexpr bool Should_not_happen = false;
+    assert(Should_not_happen);
 }
 
 void commsUpdateConstructExprInternal(
@@ -332,7 +387,7 @@ bool CommsMessage::commsPrepareOverrideInternal(
         };
 
     do {
-        if (!commsIsOverrideCodeAllowed(type)) {
+        if (!commsIsOverrideCodeAllowedInternal(type)) {
             code.clear();
             updateHasCodeFlag(false);
             break;
@@ -348,7 +403,7 @@ bool CommsMessage::commsPrepareOverrideInternal(
 
     } while (false);
 
-    if (code.empty() && commsIsOverrideCodeRequired(type)) {
+    if (code.empty() && commsIsOverrideCodeRequiredInternal(type)) {
         genGenerator().genLogger().genError(
             "Overriding \"" + name + "\" operation is not provided in injected code for message \"" +
             genParseObj().parseExternalRef() + "\".");
@@ -599,7 +654,7 @@ bool CommsMessage::commsWriteCommonInternal() const
         "#^#INCLUDES#$#\n"
         "#^#NS_BEGIN#$#\n"
         "#^#FIELDS_COMMON#$#\n"
-        "/// @brief Common types and functions of \n"
+        "/// @brief Common types and functions of\n"
         "///     @ref #^#SCOPE#$# message.\n"
         "struct #^#NAME#$#Common\n"
         "{\n"
@@ -832,6 +887,7 @@ std::string CommsMessage::commsDefConstructInternal() const
     }
 
     static const std::string Templ =
+        "#^#DOC#$#\n"
         "#^#CLASS_NAME#$##^#SUFFIX#$#()\n"
         "{\n"
         "    #^#CODE#$#\n"
@@ -864,6 +920,9 @@ std::string CommsMessage::commsDefConstructInternal() const
 
     if (m_extraCustomCode.m_hasExtend) {
         repl["SUFFIX"] = strings::genOrigSuffixStr();
+    }
+    else {
+        repl["DOC"] = "/// @brief Default constructor.";
     }
 
     return util::genProcessTemplate(Templ, repl);
@@ -974,6 +1033,23 @@ std::string CommsMessage::commsDefExtraOptionsInternal() const
     auto obj = genParseObj();
     if (obj.parseIsFailOnInvalid()) {
         util::genAddToStrList("comms::option::def::FailOnInvalid<>", opts);
+    }
+
+    if (obj.parseReadAlign() != 0U) {
+        util::genAddToStrList("comms::option::def::ReadAlign<" + std::to_string(obj.parseReadAlign()) + '>', opts);
+    }
+
+    if (obj.parseWritePadAlign() != 0U) {
+        static const std::string TrueComment = " /* Pad is in length */";
+        static const std::string FalseComment = " /* Pad is NOT in length */";
+        auto* comment = &FalseComment;
+        auto padInLength = obj.parseWritePadInLength();
+        if (padInLength) {
+            comment = &TrueComment;
+        }
+
+        auto params = std::to_string(obj.parseWritePadAlign()) + ", " + util::genBoolToString(padInLength) + *comment;
+        util::genAddToStrList("comms::option::def::WritePadAlign<" + params + '>', opts);
     }
 
     return util::genStrListToString(opts, ",\n", "");
@@ -1095,11 +1171,14 @@ std::string CommsMessage::commsDefPrivateInternal() const
     ;
 
     util::GenReplacementMap repl = {
-        {"CONSTRUCT", commsDefPrivateConstructInternal()},
         {"READS", util::genStrListToString(reads, "\n", "")},
         {"REFRESHES", util::genStrListToString(refreshes, "\n", "")},
         {"CUSTOM", m_customCode.m_private}
     };
+
+    if (hasPrivateConstruct) {
+        repl["CONSTRUCT"] = commsDefPrivateConstructInternal();
+    }
 
     return util::genProcessTemplate(Templ, repl);
 }
@@ -1248,7 +1327,7 @@ std::string CommsMessage::commsDefLengthCheckInternal() const
 std::string CommsMessage::commsDefNameFuncInternal() const
 {
     std::string origCode;
-    if (commsHasOrigCode(genParseObj().parseNameOverride())) {
+    if (commsHasOrigCodeInternal(genParseObj().parseNameOverride())) {
         static const std::string Templ =
             "/// @brief Name of the message.\n"
             "static const char* doName#^#ORIG#$#()\n"
@@ -1284,7 +1363,7 @@ std::string CommsMessage::commsDefReadFuncInternal() const
 {
     std::string origCode;
     do {
-        if (!commsHasOrigCode(genParseObj().parseReadOverride())) {
+        if (!commsHasOrigCodeInternal(genParseObj().parseReadOverride())) {
             break;
         }
 
@@ -1424,7 +1503,7 @@ std::string CommsMessage::commsDefRefreshFuncInternal() const
 {
     std::string origCode;
     do {
-        if (!commsHasOrigCode(genParseObj().parseRefreshOverride())) {
+        if (!commsHasOrigCodeInternal(genParseObj().parseRefreshOverride())) {
             break;
         }
 
@@ -1654,7 +1733,7 @@ std::string CommsMessage::commsDefOrigValidCodeInternal() const
 {
     auto obj = genParseObj();
 
-    if ((m_customCode.m_hasValid) && (!commsHasOrigCode(obj.parseValidOverride()))) {
+    if ((m_customCode.m_hasValid) && (!commsHasOrigCodeInternal(obj.parseValidOverride()))) {
         return strings::genEmptyString();
     }
 

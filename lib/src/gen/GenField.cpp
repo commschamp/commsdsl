@@ -44,7 +44,7 @@ public:
     {
     }
 
-    bool genIsPrepared()
+    [[nodiscard]] bool genIsPrepared()
     {
         return m_prepared;
     }
@@ -54,22 +54,22 @@ public:
         m_prepared = true;
     }
 
-    const ParseField& genParseObj() const
+    [[nodiscard]] const ParseField& genParseObj() const
     {
         return m_parseObj;
     }
 
-    GenGenerator& genGenerator()
+    [[nodiscard]] GenGenerator& genGenerator()
     {
         return m_generator;
     }
 
-    const GenGenerator& genGenerator() const
+    [[nodiscard]] const GenGenerator& genGenerator() const
     {
         return m_generator;
     }
 
-    bool genIsReferenced() const
+    [[nodiscard]] bool genIsReferenced() const
     {
         return m_referencedCnt > 0;
     }
@@ -301,6 +301,11 @@ const GenNamespace* GenField::genParentNamespace() const
     return static_cast<const GenNamespace*>(parent);
 }
 
+const GenField::GenFieldsList& GenField::genMembers() const
+{
+    return genMembersImpl();
+}
+
 GenElem::GenType GenField::genElemTypeImpl() const
 {
     return GenType_Field;
@@ -325,6 +330,12 @@ GenField::GenFieldRefInfo GenField::genProcessInnerRefImpl([[maybe_unused]] cons
     assert(!refStr.empty());
     GenFieldRefInfo info;
     return info;
+}
+
+const GenField::GenFieldsList& GenField::genMembersImpl() const
+{
+    static const GenFieldsList List;
+    return List;
 }
 
 } // namespace gen

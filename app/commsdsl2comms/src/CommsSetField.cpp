@@ -114,12 +114,17 @@ std::string CommsSetField::commsDefBaseClassImpl() const
 std::string CommsSetField::commsDefPublicCodeImpl() const
 {
     static const std::string Templ =
+        "/// @brief Re-definition of the value type.\n"
+        "using ValueType = typename Base::ValueType;\n"
+        "\n"
         "#^#BITS_ACCESS#$#\n"
+        "#^#MASKS#$#\n"
         "#^#BIT_NAME#$#";
 
     util::GenReplacementMap repl = {
         {"BITS_ACCESS", commsDefBitsAccessCodeInternal()},
         {"BIT_NAME", commsDefBitNameFuncCodeInternal()},
+        {"MASKS", commsDefMasksCodeInternal()},
     };
 
     return util::genProcessTemplate(Templ, repl);
@@ -399,21 +404,36 @@ std::string CommsSetField::commsValueAccessStrImpl(const std::string& accStr, co
         return CommsBase::commsValueAccessStrImpl(accStr, prefix);
     }
 
-    auto& bits = genSetFieldParseObj().parseBits();
-    auto iter = bits.find(accStr);
-    if (iter == bits.end()) {
-        genGenerator().genLogger().genError("Failed to find bit reference " + accStr + " for field " + comms::genScopeFor(*this, genGenerator()));
-        assert(false);
-        return strings::genUnexpectedValueStr();
+    auto parseObj = genSetFieldParseObj();
+    auto& bits = parseObj.parseBits();
+    auto bitIter = bits.find(accStr);
+    if (bitIter != bits.end()) {
+        return prefix + ".getBitValue_" + accStr + "()";
     }
 
-    return prefix + ".getBitValue_" + accStr + "()";
+    auto masks = parseObj.parseMasks();
+    auto maskIter = masks.find(accStr);
+    if (maskIter != masks.end()) {
+        return prefix + ".hasAllBitsSet_" + accStr + "()";
+    }
+
+    genGenerator().genLogger().genError("Failed to find bit reference " + accStr + " for field " + comms::genScopeFor(*this, genGenerator()));
+    assert(false);
+    return strings::genUnexpectedValueStr();
+
 }
 
 bool CommsSetField::commsVerifyInnerRefImpl(const std::string& refStr) const
 {
-    auto& bits = genSetFieldParseObj().parseBits();
-    return bits.find(refStr) != bits.end();
+    auto parseObj = genSetFieldParseObj();
+    auto& bits = parseObj.parseBits();
+    if (bits.find(refStr) != bits.end()) {
+        return true;
+    }
+
+    auto& masks = parseObj.parseMasks();
+    return masks.find(refStr) != masks.end();
+
 }
 
 std::string CommsSetField::commsCommonBitNameFuncCodeInternal() const
@@ -424,6 +444,10 @@ std::string CommsSetField::commsCommonBitNameFuncCodeInternal() const
     std::intmax_t nextBit = 0;
     GenStringsList names;
     for (auto& b : revBits) {
+        if (!genDoesBitExist(b.second)) {
+            continue;
+        }
+
         if (b.first < nextBit) {
             continue;
         }
@@ -697,6 +721,85 @@ std::string CommsSetField::commsDefBitNameFuncCodeInternal() const
         {"COMMON", comms::genCommonScopeFor(*this, genGenerator())}
     };
     return util::genProcessTemplate(Templ, repl);
+}
+
+std::string CommsSetField::commsDefMasksCodeInternal() const
+{
+    util::GenStringsList result;
+    auto parseObj = genSetFieldParseObj();
+    auto& masks = parseObj.parseMasks();
+    for (auto& m : masks) {
+        if (!genDoesMaskExist(m.first)) {
+            continue;
+        }
+
+        util::GenStringsList bits;
+        bits.reserve(m.second.m_bits.size());
+
+        for (auto& b : m.second.m_bits) {
+            if (!genDoesBitExist(b)) {
+                continue;
+            }
+
+            bits.push_back(b);
+        }
+
+        static const std::string Templ =
+            "/// @brief #^#BRIEF#$#\n"
+            "/// @details #^#DETAILS#$#\n"
+            "///     Generates:\n"
+            "///     @li Constant: `static const ValueType BitMask_#^#NAME#$#`\n"
+            "///     @li Function: `bool hasAllBitsSet_#^#NAME#$#()`\n"
+            "///     @li Function: `bool hasAnyBitsSet_#^#NAME#$#()`\n"
+            "///     @li Function: `bool hasAllBitsCleared_#^#NAME#$#()`\n"
+            "///     @li Function: `void setBits_#^#NAME#$#()`\n"
+            "///     @li Function: `void clearBits_#^#NAME#$#()`\n"
+            "COMMS_BITMASK_MASK(\n"
+            "    #^#NAME#$#,\n"
+            "    #^#BITS#$#\n"
+            ");\n"
+            ;
+
+        util::GenReplacementMap repl = {
+            {"NAME", m.first},
+            {"BITS", util::genStrListToString(bits, ",\n", "")},
+        };
+
+        do {
+            if (m.second.m_description.empty()) {
+                repl["BRIEF"] = "Mask " + m.first;
+                break;
+            }
+
+            auto dotPos = m.second.m_description.find_first_of(".");
+            if (dotPos == std::string::npos) {
+                repl["BRIEF"] = m.second.m_description;
+                break;
+            }
+
+            repl["BRIEF"] = m.second.m_description.substr(0, dotPos + 1);
+            auto details = util::genStrMakeMultiline(m.second.m_description.substr(dotPos + 1));
+            if (details.empty()) {
+                break;
+            }
+
+            util::genRemoveHeadingTrailingWhitespaces(details);
+
+            static const std::string DetailsTempl =
+                "/// #^#TEXT#$#"
+                ;
+
+            util::GenReplacementMap detailsRepl = {
+                {"TEXT", util::genStrReplace(details, "\n", "///     @n")},
+            };
+
+            repl["DETAILS"] = util::genProcessTemplate(DetailsTempl, detailsRepl);
+        } while (false);
+
+        result.push_back(util::genProcessTemplate(Templ, repl));
+    }
+
+    return util::genStrListToString(result, "\n", "");
 }
 
 void CommsSetField::commsAddLengthOptInternal(commsdsl::gen::util::GenStringsList& opts) const

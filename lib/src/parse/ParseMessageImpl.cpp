@@ -38,13 +38,13 @@ namespace parse
 namespace
 {
 
-const ParseXmlWrap::ParseNamesList& parseMessageSupportedTypes()
+[[nodiscard]] const ParseXmlWrap::ParseNamesList& parseMessageSupportedTypesInternal()
 {
     static const ParseXmlWrap::ParseNamesList Names = ParseFieldImpl::parseSupportedTypes();
     return Names;
 }
 
-bool parseVerifyConstructInternal(const ParseOptCond& cond)
+[[nodiscard]] bool parseVerifyConstructInternal(const ParseOptCond& cond)
 {
     if (cond.parseKind() == ParseOptCond::ParseKind::Expr) {
         ParseOptCondExpr exprCond(cond);
@@ -110,6 +110,9 @@ bool ParseMessageImpl::parse()
         parseUpdateSender() &&
         parseUpdateValidateMinLength() &&
         parseUpdateFailOnInvalid() &&
+        parseUpdateReadAlign() &&
+        parseUpdateWritePadAlign() &&
+        parseUpdateWritePadInLength() &&
         parseCopyFields() &&
         parseReplaceFields() &&
         parseUpdateFields() &&
@@ -334,6 +337,33 @@ bool ParseMessageImpl::parseValidateAndUpdateBoolPropValue(const std::string& pr
     return true;
 }
 
+bool ParseMessageImpl::parseValidateAndUpdateUnsignedPropValue(const std::string& propName, unsigned& value, bool mustHave)
+{
+    if (!parseValidateSinglePropInstance(propName, mustHave)) {
+        return false;
+    }
+
+    auto iter = m_props.find(propName);
+    if (iter == m_props.end()) {
+        return true;
+    }
+
+    if (!m_protocol.parseIsPropertySupported(propName)) {
+        parseLogWarning() << ParseXmlWrap::parseLogPrefix(m_node) <<
+            "Property \"" << common::parseAvailableLengthLimitStr() << "\" is not available for dslVersion= " << m_protocol.parseCurrSchema().parseDslVersion();
+        return true;
+    }
+
+    bool ok = false;
+    value = common::parseStrToUnsigned(iter->second, &ok);
+    if (!ok) {
+        parseReportUnexpectedPropertyValue(propName, iter->second);
+        return false;
+    }
+
+    return true;
+}
+
 void ParseMessageImpl::parseReportUnexpectedPropertyValue(const std::string& propName, const std::string& propValue)
 {
     ParseXmlWrap::parseReportUnexpectedPropertyValue(m_node, common::parseMessageStr(), propName, propValue, m_protocol.parseLogger());
@@ -372,6 +402,9 @@ const ParseXmlWrap::ParseNamesList& ParseMessageImpl::parseCommonProps()
         common::parseCopyConstructFromStr(),
         common::parseCopyReadCondFromStr(),
         common::parseCopyValidCondFromStr(),
+        common::parseReadAlignStr(),
+        common::parseWritePadAlignStr(),
+        common::parseWritePadInLengthStr(),
     };
 
     return CommonNames;
@@ -403,7 +436,7 @@ const ParseXmlWrap::ParseNamesList& ParseMessageImpl::parseAllProps()
 ParseXmlWrap::ParseNamesList ParseMessageImpl::parseAllNames()
 {
     auto names = parseAllProps();
-    auto& fieldTypes = parseMessageSupportedTypes();
+    auto& fieldTypes = parseMessageSupportedTypesInternal();
     names.insert(names.end(), fieldTypes.begin(), fieldTypes.end());
 
     names.push_back(common::parseFieldsStr());
@@ -776,6 +809,30 @@ bool ParseMessageImpl::parseUpdateFailOnInvalid()
     return true;
 }
 
+bool ParseMessageImpl::parseUpdateReadAlign()
+{
+    return parseValidateAndUpdateUnsignedPropValue(common::parseReadAlignStr(), m_state.m_readAlign);
+}
+
+bool ParseMessageImpl::parseUpdateWritePadAlign()
+{
+    return parseValidateAndUpdateUnsignedPropValue(common::parseWritePadAlignStr(), m_state.m_writePadAlign);
+}
+
+bool ParseMessageImpl::parseUpdateWritePadInLength()
+{
+    if (!parseValidateAndUpdateBoolPropValue(common::parseWritePadInLengthStr(), m_state.m_writePadInLength)) {
+        return false;
+    }
+
+    if (m_state.m_writePadInLength && (m_state.m_writePadAlign == 0U)) {
+        parseLogWarning() << ParseXmlWrap::parseLogPrefix(m_node) <<
+            "Property \"" << common::parseWritePadInLengthStr() <<
+            "\" has no effect without \"" << common::parseWritePadAlignStr() << "\".";
+    }
+    return true;
+}
+
 bool ParseMessageImpl::parseCopyFields()
 {
     if (!parseValidateSinglePropInstance(common::parseCopyFieldsFromStr())) {
@@ -857,7 +914,7 @@ bool ParseMessageImpl::parseReplaceFields()
         return true;
     }
 
-    auto fieldsTypes = ParseXmlWrap::parseGetChildren(replaceNodes.front(), parseMessageSupportedTypes());
+    auto fieldsTypes = ParseXmlWrap::parseGetChildren(replaceNodes.front(), parseMessageSupportedTypesInternal());
     if (fieldsTypes.size() != replaceNodes.size()) {
         parseLogError() << ParseXmlWrap::parseLogPrefix(replaceNodes.front()) <<
             "The \"" << common::parseReplaceStr() << "\" child node of \"" <<
@@ -992,7 +1049,7 @@ bool ParseMessageImpl::parseUpdateFields()
             return false;
         }
 
-        auto fieldsTypes = ParseXmlWrap::parseGetChildren(parseGetNode(), parseMessageSupportedTypes());
+        auto fieldsTypes = ParseXmlWrap::parseGetChildren(parseGetNode(), parseMessageSupportedTypesInternal());
         if ((!fieldsNodes.empty()) && (!fieldsTypes.empty())) {
             parseLogError() << ParseXmlWrap::parseLogPrefix(parseGetNode()) <<
                           "The \"" << common::parseMessageStr() << "\" element does not support "
@@ -1020,7 +1077,7 @@ bool ParseMessageImpl::parseUpdateFields()
         if (0U < fieldsNodes.size()) {
             assert(0U == fieldsTypes.size());
             fieldsTypes = ParseXmlWrap::parseGetChildren(fieldsNodes.front());
-            auto cleanMemberFieldsTypes = ParseXmlWrap::parseGetChildren(fieldsNodes.front(), parseMessageSupportedTypes());
+            auto cleanMemberFieldsTypes = ParseXmlWrap::parseGetChildren(fieldsNodes.front(), parseMessageSupportedTypesInternal());
             if (cleanMemberFieldsTypes.size() != fieldsTypes.size()) {
                 parseLogError() << ParseXmlWrap::parseLogPrefix(fieldsNodes.front()) <<
                     "The \"" << common::parseFieldsStr() << "\" child node of \"" <<

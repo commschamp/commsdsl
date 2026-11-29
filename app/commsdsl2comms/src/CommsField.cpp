@@ -40,17 +40,17 @@ namespace commsdsl2comms
 namespace
 {
 
-bool commsHasOrigCode(commsdsl::parse::ParseOverrideType value)
+[[nodiscard]] bool commsHasOrigCodeInternal(commsdsl::parse::ParseOverrideType value)
 {
     return (value != commsdsl::parse::ParseOverrideType_Replace);
 }
 
-bool commsIsOverrideCodeAllowed(commsdsl::parse::ParseOverrideType value)
+[[nodiscard]] bool commsIsOverrideCodeAllowedInternal(commsdsl::parse::ParseOverrideType value)
 {
     return (value != commsdsl::parse::ParseOverrideType_None);
 }
 
-bool commsIsOverrideCodeRequired(commsdsl::parse::ParseOverrideType value)
+[[nodiscard]] bool commsIsOverrideCodeRequiredInternal(commsdsl::parse::ParseOverrideType value)
 {
     return
         (value == commsdsl::parse::ParseOverrideType_Replace) ||
@@ -82,6 +82,13 @@ CommsField::CommsFieldsList CommsField::commsTransformFieldsList(const GenFields
     }
 
     return result;
+}
+
+const CommsField* CommsField::commsCast(const GenField* field)
+{
+    auto* commsField = dynamic_cast<const CommsField*>(field);
+    assert(commsField != nullptr);
+    return commsField;
 }
 
 bool CommsField::commsPrepare()
@@ -796,6 +803,7 @@ void CommsField::commsAddFieldDefOptions(commsdsl::gen::util::GenStringsList& op
         util::genAddToStrList("comms::option::def::HasName", opts);
     }
 
+    auto parseObj = m_genField.genParseObj();
     do {
         auto checkFieldTypeFunc =
             [this, &opts]()
@@ -811,7 +819,7 @@ void CommsField::commsAddFieldDefOptions(commsdsl::gen::util::GenStringsList& op
             break;
         }
 
-        if (!m_genField.genParseObj().parseIsFailOnInvalid()) {
+        if (!parseObj.parseIsFailOnInvalid()) {
             break;
         }
 
@@ -831,12 +839,29 @@ void CommsField::commsAddFieldDefOptions(commsdsl::gen::util::GenStringsList& op
         util::genAddToStrList("comms::option::def::HasCustomWrite", opts);
     }
 
-    if (m_forcedPseudo || m_genField.genParseObj().parseIsPseudo()) {
+    if (m_forcedPseudo || parseObj.parseIsPseudo()) {
         util::genAddToStrList("comms::option::def::EmptySerialization", opts);
     }
 
-    if (m_genField.genParseObj().parseIsFixedValue()) {
+    if (parseObj.parseIsFixedValue()) {
         util::genAddToStrList("comms::option::def::FixedValue", opts);
+    }
+
+    if (parseObj.parseReadAlign() != 0U) {
+        util::genAddToStrList("comms::option::def::ReadAlign<" + std::to_string(parseObj.parseReadAlign()) + '>', opts);
+    }
+
+    if (parseObj.parseWritePadAlign() != 0U) {
+        static const std::string TrueComment = " /* Pad is in length */";
+        static const std::string FalseComment = " /* Pad is NOT in length */";
+        auto* comment = &FalseComment;
+        auto padInLength = parseObj.parseWritePadInLength();
+        if (padInLength) {
+            comment = &TrueComment;
+        }
+
+        auto params = std::to_string(parseObj.parseWritePadAlign()) + ", " + util::genBoolToString(padInLength) + *comment;
+        util::genAddToStrList("comms::option::def::WritePadAlign<" + params + '>', opts);
     }
 }
 
@@ -903,15 +928,8 @@ bool CommsField::commsPrepareOverrideInternal(
     std::string& code,
     bool& hasCode)
 {
-    if (commsIsOverrideCodeRequired(type) && (!comms::genIsGlobalField(m_genField))) {
-        m_genField.genGenerator().genLogger().genError(
-            "Overriding \"" + name + "\" operation is not supported for non global fields, detected on \"" +
-            comms::genScopeFor(m_genField, m_genField.genGenerator()) + "\".");
-        return false;
-    }
-
     do {
-        if (!commsIsOverrideCodeAllowed(type)) {
+        if (!commsIsOverrideCodeAllowedInternal(type)) {
             code.clear();
             hasCode = false;
             break;
@@ -922,10 +940,10 @@ bool CommsField::commsPrepareOverrideInternal(
         commsAssignCustomCode(customCode, hasCodeTmp, code, hasCode);
     } while (false);
 
-    if ((!hasCode) && commsIsOverrideCodeRequired(type)) {
+    if ((!hasCode) && commsIsOverrideCodeRequiredInternal(type)) {
         m_genField.genGenerator().genLogger().genError(
             "Overriding \"" + name + "\" operation is not provided in injected code for field \"" +
-            m_genField.genParseObj().parseExternalRef() + "\".");
+            m_genField.genParseObj().parseInnerRef() + "\".");
         return false;
     }
 
@@ -1696,7 +1714,7 @@ std::string CommsField::commsDefNameFuncCodeInternal() const
         return strings::genEmptyString();
     }
 
-    if (!commsHasOrigCode(overrideType)) {
+    if (!commsHasOrigCodeInternal(overrideType)) {
         return m_customCode.m_name;
     }
 
@@ -1733,7 +1751,7 @@ std::string CommsField::commsDefReadFuncCodeInternal() const
 
     util::GenReplacementMap repl;
     std::string body;
-    if (commsHasOrigCode(m_genField.genParseObj().parseReadOverride())) {
+    if (commsHasOrigCodeInternal(m_genField.genParseObj().parseReadOverride())) {
         body = commsDefReadFuncBodyImpl();
     }
 
@@ -1794,7 +1812,7 @@ std::string CommsField::commsDefWriteFuncCodeInternal() const
     util::GenReplacementMap repl;
     std::string body;
 
-    if (commsHasOrigCode(m_genField.genParseObj().parseWriteOverride())) {
+    if (commsHasOrigCodeInternal(m_genField.genParseObj().parseWriteOverride())) {
         body = commsDefWriteFuncBodyImpl();
     }
 
@@ -1837,7 +1855,7 @@ std::string CommsField::commsDefRefreshFuncCodeInternal() const
 
     util::GenReplacementMap repl;
     std::string body;
-    if (commsHasOrigCode(m_genField.genParseObj().parseRefreshOverride())) {
+    if (commsHasOrigCodeInternal(m_genField.genParseObj().parseRefreshOverride())) {
         body = commsDefRefreshFuncBodyImpl();
     }
 
@@ -1880,7 +1898,7 @@ std::string CommsField::commsDefLengthFuncCodeInternal() const
     util::GenReplacementMap repl;
 
     std::string body;
-    if (commsHasOrigCode(m_genField.genParseObj().parseLengthOverride())) {
+    if (commsHasOrigCodeInternal(m_genField.genParseObj().parseLengthOverride())) {
         body = commsDefLengthFuncBodyImpl();
     }
 
@@ -1922,7 +1940,7 @@ std::string CommsField::commsDefValidFuncCodeInternal() const
 
     util::GenReplacementMap repl;
     std::string body;
-    if (commsHasOrigCode(m_genField.genParseObj().parseValidOverride())) {
+    if (commsHasOrigCodeInternal(m_genField.genParseObj().parseValidOverride())) {
         body = commsDefValidFuncBodyImpl();
     }
 
