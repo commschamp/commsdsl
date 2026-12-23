@@ -81,12 +81,12 @@ fi
 
 function build_comms() {
     if [ -e ${COMMS_SRC_DIR}/.git ]; then
-        echo "Updating COMMS library..."
+        echo "Updating COMMS library to tag ${COMMS_TAG}..."
         cd ${COMMS_SRC_DIR}
         git pull
         git checkout ${COMMS_TAG}
     else
-        echo "Cloning COMMS library..."
+        echo "Cloning ${COMMS_TAG} tag of the COMMS library..."
         mkdir -p ${EXTERNALS_DIR}
         git clone -b ${COMMS_TAG} ${COMMS_REPO} ${COMMS_SRC_DIR}
     fi
@@ -107,12 +107,12 @@ function build_cc_tools_qt() {
     fi
 
     if [ -e ${CC_TOOLS_QT_SRC_DIR}/.git ]; then
-        echo "Updating cc_tools_qt..."
+        echo "Updating cc_tools_qt to tag ${CC_TOOLS_QT_TAG} ..."
         cd ${CC_TOOLS_QT_SRC_DIR}
         git pull
         git checkout ${CC_TOOLS_QT_TAG}
     else
-        echo "Cloning cc_tools_qt ..."
+        echo "Cloning ${CC_TOOLS_QT_TAG} tag of the cc_tools_qt ..."
         mkdir -p ${EXTERNALS_DIR}
         git clone -b ${CC_TOOLS_QT_TAG} ${CC_TOOLS_QT_REPO} ${CC_TOOLS_QT_SRC_DIR}
     fi

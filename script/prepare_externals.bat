@@ -54,7 +54,7 @@ rem ----------------------------------------------------
 
 mkdir "%EXTERNALS_DIR%"
 if exist %COMMS_SRC_DIR%/.git (
-    echo "Updating COMMS library..."
+    echo "Updating COMMS library to tag %COMMS_TAG%"
     cd "%COMMS_SRC_DIR%"
     git fetch --all
     git checkout .
@@ -62,7 +62,7 @@ if exist %COMMS_SRC_DIR%/.git (
     git pull --all
     if %errorlevel% neq 0 exit /b %errorlevel%
 ) else (
-    echo "Cloning COMMS library..."
+    echo "Cloning %COMMS_TAG% tag of COMMS library..."
     git clone -b %COMMS_TAG% %COMMS_REPO% %COMMS_SRC_DIR%
     if %errorlevel% neq 0 exit /b %errorlevel%
 )
@@ -89,14 +89,14 @@ if %CC_TOOLS_QT_SKIP% GTR 0 (
 )
 
 if exist %CC_TOOLS_QT_SRC_DIR%/.git (
-    echo "Updating cc_tools_qt..."
+    echo "Updating cc_tools_qt to tag %CC_TOOLS_QT_TAG%..."
     cd %CC_TOOLS_QT_SRC_DIR%
     git fetch --all
     git checkout .
     git checkout %CC_TOOLS_QT_TAG%
     git pull --all
 ) else (
-    echo "Cloning cc_tools_qt ..."
+    echo "Cloning %CC_TOOLS_QT_TAG% tag of the cc_tools_qt ..."
     git clone -b %CC_TOOLS_QT_TAG% %CC_TOOLS_QT_REPO% %CC_TOOLS_QT_SRC_DIR%
     if %errorlevel% neq 0 exit /b %errorlevel%
 )
