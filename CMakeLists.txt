@@ -31,7 +31,6 @@ option (COMMSDSL_FORCE_INTERNAL_LIBXML_BUILD "Force internal build of libxml2 wh
 
 # Additional variables to be used if needed
 # ---------------------------
-# COMMSDSL_TESTS_CXX_STANDARD - The C++ standard to use in tests, defaults to 11
 # COMMSDSL_TESTS_C_COMPILER - C compiler to build unittests
 # COMMSDSL_TESTS_CXX_COMPILER - C++ compiler to build unittests
 # COMMSDSL_EXTERNALS_DIR - Directory to contain sources for external projects, defaults to ${PROJECT_SOURCE_DIR}/externals.
@@ -78,10 +77,6 @@ endif ()
 if ("${CMAKE_CXX_STANDARD}" VERSION_LESS "17")
     message (FATAL_ERROR "Use C++17 or later to compile this project.")
 endif()
-
-if ("${COMMSDSL_TESTS_CXX_STANDARD}" STREQUAL "")
-    set (COMMSDSL_TESTS_CXX_STANDARD ${CMAKE_CXX_STANDARD})
-endif ()
 
 if (NOT COMMSDSL_TESTS_C_COMPILER)
     set (COMMSDSL_TESTS_C_COMPILER ${CMAKE_C_COMPILER})
