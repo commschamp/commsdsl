@@ -133,7 +133,7 @@ jobs:
 
     - name: Disable tshark AppArmor profile
       run: |
-        sudo aa-disable /etc/apparmor.d/tshark        
+        sudo aa-disable /etc/apparmor.d/tshark
 
     - name: Create Build Environment
       run: cmake -E make_directory ${{runner.workspace}}/build
@@ -331,7 +331,7 @@ jobs:
 
     - name: Disable tshark AppArmor profile
       run: |
-        sudo aa-disable /etc/apparmor.d/tshark  
+        sudo aa-disable /etc/apparmor.d/tshark
 
     - name: Create Build Environment
       run: cmake -E make_directory ${{runner.workspace}}/build
@@ -483,8 +483,12 @@ jobs:
           -DCOMMSDSL_BUILD_COMMSDSL2LATEX=ON -DCOMMSDSL_BUILD_COMMSDSL2C=ON ^
           -DCOMMSDSL_BUILD_COMMSDSL2WIRESHARK=ON ^
           -DCOMMSDSL_BUILD_UNIT_TESTS=ON ^
+          -DCOMMSDSL_BUILD_COMMSDSL2TOOLS_QT_TESTS=${{env.BUILD_TOOLS_QT_UNIT_TESTS}} ^
           -DCOMMSDSL_BUILD_COMMSDSL2SWIG_TESTS=OFF -DCOMMSDSL_BUILD_COMMSDSL2EMSCRIPTEN_TESTS=OFF ^
           -DCOMMSDSL_BUILD_COMMSDSL2LATEX_TESTS=OFF -DCOMMSDSL_BUILD_COMMSDSL2WIRESHARK_TESTS=OFF
+
+      env:
+        BUILD_TOOLS_QT_UNIT_TESTS: "${{ matrix.cpp >= 17 && (matrix.qt_ver == 6 || matrix.cpp < 20) && 'ON' || 'OFF' }}"
 
     - name: Build Target
       working-directory: ${{runner.workspace}}/build
@@ -551,8 +555,12 @@ jobs:
           -DCOMMSDSL_BUILD_COMMSDSL2LATEX=ON -DCOMMSDSL_BUILD_COMMSDSL2C=ON ^
           -DCOMMSDSL_BUILD_COMMSDSL2WIRESHARK=ON ^
           -DCOMMSDSL_BUILD_UNIT_TESTS=ON ^
+          -DCOMMSDSL_BUILD_COMMSDSL2TOOLS_QT_TESTS=${{env.BUILD_TOOLS_QT_UNIT_TESTS}} ^
           -DCOMMSDSL_BUILD_COMMSDSL2SWIG_TESTS=OFF -DCOMMSDSL_BUILD_COMMSDSL2EMSCRIPTEN_TESTS=OFF ^
           -DCOMMSDSL_BUILD_COMMSDSL2LATEX_TESTS=OFF -DCOMMSDSL_BUILD_COMMSDSL2WIRESHARK_TESTS=OFF
+
+      env:
+        BUILD_TOOLS_QT_UNIT_TESTS: "${{ matrix.cpp >= 17 && (matrix.qt_ver == 6 || matrix.cpp < 20) && 'ON' || 'OFF' }}"
 
     - name: Build Target
       working-directory: ${{runner.workspace}}/build
