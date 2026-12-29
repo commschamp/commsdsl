@@ -112,7 +112,7 @@ bool TestCmake::testWriteInternal() const
         "# OPT_CCACHE_EXECUTABLE - Custom ccache executable\n\n"
         "######################################################################\n\n"
         "if (\"${CMAKE_CXX_STANDARD}\" STREQUAL \"\")\n"
-        "    set(CMAKE_CXX_STANDARD 11)\n"
+        "    set(CMAKE_CXX_STANDARD 17)\n"
         "endif()\n\n"
         "include(GNUInstallDirs)\n"
         "######################################################################\n"
