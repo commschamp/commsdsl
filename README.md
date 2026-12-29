@@ -97,20 +97,6 @@ This project will use [Semantic Versioning](https://semver.org/), where
 version) it supports. The **MINOR** number will indicate various improvements
 in the code of this repository, and **PATCH** number will indicate various bug fixes.
 
-# Supported Compilers
-This project (the code generator and [CommsDSL](https://github.com/commschamp/CommsDSL-Specification)
-parsing library) is implemented using C++17 programming language. As the result,
-the supported compilers are:
-- **GCC**: >=8
-- **Clang**: >=7
-- **MSVC**: >= 2017
-
-The **generated** projects however contain C++17 valid code and supports a bit earlier
-versions of the compilers:
-- **GCC**: >=4.8
-- **Clang**: >=3.8
-- **MSVC**: >= 2015
-
 # Branching Model
 This repository will follow the
 [Successful Git Branching Model](http://nvie.com/posts/a-successful-git-branching-model/).
