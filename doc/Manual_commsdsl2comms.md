@@ -142,7 +142,7 @@ $> /path/to/commsdsl2comms --extra-messages-bundle=Set1:extra-set1.txt,Set2:extr
 
 ## Custom Code
 As was already mentioned earlier, **commsdsl2comms** utility allows injection
-of custom C++11 code snippets in the generated code. The
+of custom C++17 code snippets in the generated code. The
 [Injecting Custom Code](#injecting-custom-code) section above described `-c`
 option that can be used to specify directory with custom code snippets.
 Every file inside that directory must have the same relative path to the file its

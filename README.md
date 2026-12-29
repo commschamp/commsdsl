@@ -1,12 +1,12 @@
 # Overview
 This project is a member of [CommsChampion Ecosystem](https://commschamp.github.io).
-It provides multiple code generators to produce C++11 binary protocol
+It provides multiple code generators to produce C++17 binary protocol
 definition code as well as other satellite components that can be used to (fuzz) test
 the protocol definition, visualize the message contents, debug the protocol messages exchange,
 as well as create bindings (glue code) for other high level programming languages.
 
 # What's Inside
-- **commsdsl2comms** - A code generator, that produces C++11 code for binary
+- **commsdsl2comms** - A code generator, that produces C++17 code for binary
 protocol definition out of [CommsDSL](https://github.com/commschamp/CommsDSL-Specification)
 schema files. The generated outcome is actually a CMake project that can be used to
 properly install protocol definition headers as well as relevant cmake configuration files.
@@ -15,7 +15,7 @@ For details on how to use the tool, please read the
 documentation page. For details on the generated CMake project please read the
 [Generated CMake Project Walkthrough](doc/GeneratedProjectWalkthrough.md)
 documentation page.
-- **commsdsl2test** - A code generator that produces C++11 code for fuzz
+- **commsdsl2test** - A code generator that produces C++17 code for fuzz
 testing of the protocol definition produced by the **commsdsl2comms**.
 Details are in the [Testing Generated Protocol Code](doc/TestingGeneratedProtocolCode.md) documentation
 page. For details on how to use the tool, please read the [commsdsl2test Manual](doc/Manual_commsdsl2test.md) documentation page.
@@ -105,7 +105,7 @@ the supported compilers are:
 - **Clang**: >=7
 - **MSVC**: >= 2017
 
-The **generated** projects however contain C++11 valid code and supports a bit earlier
+The **generated** projects however contain C++17 valid code and supports a bit earlier
 versions of the compilers:
 - **GCC**: >=4.8
 - **Clang**: >=3.8
