@@ -103,10 +103,7 @@ public:
 };
 ```
 
-The public member functions can be overridden the same way and extra logging added. Note, that only global fields
-allow extra code injection. The **commsdsl2comms** doesn't allow injection of the custom code to the
-fields which are members of a `<message>`, `<interface>` or another field. To workaround this limitation, just
-use `<ref>` fields as members referencing the relevant global field.
+The public member functions can be overridden the same way and extra logging added. 
 
 Adding extra logging into the message and fields decoding usually allows to discover 99% of the possible problems, there
 is no real need to try to use the debugger and/or dive into the [COMMS Library](https://github.com/commschamp/comms) internals.
