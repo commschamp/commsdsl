@@ -1,6 +1,6 @@
 # Overview
 This project is a member of [CommsChampion Ecosystem](https://commschamp.github.io).
-It provides multiple code generators to produce C++17 binary protocol
+It provides multiple code generators to produce C++17 (C++11 by older releases) binary protocol
 definition code as well as other satellite components that can be used to (fuzz) test
 the protocol definition, visualize the message contents, debug the protocol messages exchange,
 as well as create bindings (glue code) for other high level programming languages.
@@ -66,6 +66,16 @@ At this moment, the library is not documented. Please
 [get in touch](#contact-information) in case you need it. I'll let you know
 when it's going to be ready.
 
+# C++11 Support
+The last major release of the [COMMS Library](https://github.com/commschamp/comms) still using 
+C++11 constructs is [v5.6](https://github.com/commschamp/comms/releases/tag/v5.6). The last 
+major release of this project supporting that version of the [COMMS Library](https://github.com/commschamp/comms) 
+is [v8.2](https://github.com/commschamp/commsdsl/releases/tag/v8.2). For proper C++11 
+support use latest available **v8.2.x** patch release (if available) which will reside on the 
+[cpp11](https://github.com/commschamp/commsdsl/tree/cpp11) branch. Note that the `cpp11` branch will
+contain only bug fixes to the [v8.2](https://github.com/commschamp/commsdsl/releases/tag/v8.2) without
+any new functionality planned.
+
 # License
 The code of this project (libraries and tools it contains)
 is licensed under [Apache v2.0](https://www.apache.org/licenses/LICENSE-2.0) license.
@@ -96,20 +106,6 @@ This project will use [Semantic Versioning](https://semver.org/), where
 (The first number of [CommsDSL](https://github.com/commschamp/CommsDSL-Specification)
 version) it supports. The **MINOR** number will indicate various improvements
 in the code of this repository, and **PATCH** number will indicate various bug fixes.
-
-# Supported Compilers
-This project (the code generator and [CommsDSL](https://github.com/commschamp/CommsDSL-Specification)
-parsing library) is implemented using C++17 programming language. As the result,
-the supported compilers are:
-- **GCC**: >=8
-- **Clang**: >=7
-- **MSVC**: >= 2017
-
-The **generated** projects however contain C++17 valid code and supports a bit earlier
-versions of the compilers:
-- **GCC**: >=4.8
-- **Clang**: >=3.8
-- **MSVC**: >= 2015
 
 # Branching Model
 This repository will follow the

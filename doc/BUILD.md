@@ -39,7 +39,7 @@ $> make install
 $> cd C:\source\of\this\project
 $> mkdir build
 $> cd build
-$> cmake .. -G "NMake Makefiles" -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=%cd%/install
-$> nmake install
+$> cmake .. -G "Visual Studio 17 2022" -A x64 -DCMAKE_INSTALL_PREFIX=/some/install/dir
+$> cmake --build . --config Release --target install
 ```
 
